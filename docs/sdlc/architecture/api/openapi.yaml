@@ -2,6 +2,579 @@
 openapi: 3.1.0
 info:
   title: FinTracker
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Sign in and return an opaque session token in the body.
+      description: Sign in and return an opaque session token in the body.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 200 { token, user } | 401 generic sign-in failed
+  /auth/logout:
+    post:
+      summary: Revoke the current session so the token cannot be reused.
+      description: Revoke the current session so the token cannot be reused.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: empty
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/register:
+    post:
+      summary: Register a new account, seed defaults and return a session token.
+      description: Register a new account, seed defaults and return a session token.
+      operationId: post_auth_register
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '201 { token, user: { id, email, currency } } | 409 email in
+            use | 422 validation errors'
+  /budgets:
+    get:
+      summary: List monthly per-category budgets with current-month spend and threshold
+        status.
+      description: List monthly per-category budgets with current-month spend and
+        threshold status.
+      operationId: get_budgets
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, category_id, monthly_amount, spent, threshold_crossed
+            } ]
+      security:
+      - bearerAuth: []
+  /budgets/{category_id}:
+    put:
+      summary: Set or update the monthly budget for an expense category.
+      description: Set or update the monthly budget for an expense category.
+      operationId: put_budgets_category_id
+      parameters:
+      - name: category_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ monthly_amount }'
+      responses:
+        '200':
+          description: 200 { ...budget } | 422
+      security:
+      - bearerAuth: []
+  /categories:
+    get:
+      summary: List expense and income categories for the account.
+      description: List expense and income categories for the account.
+      operationId: get_categories
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, name, type, is_default } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a category of a given type.
+      description: Add a category of a given type.
+      operationId: post_categories
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, type }'
+      responses:
+        '200':
+          description: 201 { ...category } | 422
+      security:
+      - bearerAuth: []
+  /categories/{id}:
+    put:
+      summary: Rename a category; the new name shows everywhere it appears.
+      description: Rename a category; the new name shows everywhere it appears.
+      operationId: put_categories_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name }'
+      responses:
+        '200':
+          description: 200 { ...category } | 404 | 422
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove a category; if transactions use it the request warns and requires
+        a reassign target so no transaction is left wit
+      description: Remove a category; if transactions use it the request warns and
+        requires a reassign target so no transaction is left without a category.
+      operationId: delete_categories_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 { reassigned } | 409 in use without reassign | 404
+      security:
+      - bearerAuth: []
+  /dashboard:
+    get:
+      summary: Return current-month spending vs each category budget, recent transactions,
+        balance and cash-flow, and goal progress, wi
+      description: Return current-month spending vs each category budget, recent transactions,
+        balance and cash-flow, and goal progress, with empty-state markers when there
+        is no data.
+      operationId: get_dashboard
+      parameters: []
+      responses:
+        '200':
+          description: '200 { balance, cashflow: { in, out }, budgets: [...], recent_transactions:
+            [...], goals: [...], empty_states: {...} }'
+      security:
+      - bearerAuth: []
+  /goals:
+    get:
+      summary: List savings goals with progress.
+      description: List savings goals with progress.
+      operationId: get_goals
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, name, target_amount, current_amount } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a savings goal with a positive target.
+      description: Create a savings goal with a positive target.
+      operationId: post_goals
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, target_amount }'
+      responses:
+        '200':
+          description: 201 { ...goal } | 422
+      security:
+      - bearerAuth: []
+  /goals/{id}:
+    put:
+      summary: Edit a goal name or target.
+      description: Edit a goal name or target.
+      operationId: put_goals_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, target_amount }'
+      responses:
+        '200':
+          description: 200 { ...goal } | 404 | 422
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove a savings goal.
+      description: Remove a savings goal.
+      operationId: delete_goals_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+  /me:
+    get:
+      summary: Return the signed-in user's profile and currency.
+      description: Return the signed-in user's profile and currency.
+      operationId: get_me
+      parameters: []
+      responses:
+        '200':
+          description: 200 { id, email, currency }
+      security:
+      - bearerAuth: []
+  /payment-modes:
+    get:
+      summary: List payment modes for the account.
+      description: List payment modes for the account.
+      operationId: get_payment_modes
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, name, is_default } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a payment mode.
+      description: Add a payment mode.
+      operationId: post_payment_modes
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name }'
+      responses:
+        '200':
+          description: 201 { ...mode } | 422
+      security:
+      - bearerAuth: []
+  /payment-modes/{id}:
+    put:
+      summary: Rename a payment mode.
+      description: Rename a payment mode.
+      operationId: put_payment_modes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name }'
+      responses:
+        '200':
+          description: 200 { ...mode } | 404 | 422
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove a payment mode while keeping existing transactions consistent.
+      description: Remove a payment mode while keeping existing transactions consistent.
+      operationId: delete_payment_modes_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 { reassigned } | 409 in use without reassign | 404
+      security:
+      - bearerAuth: []
+  /settings/currency:
+    patch:
+      summary: Set the single account currency.
+      description: Set the single account currency.
+      operationId: patch_settings_currency
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ currency }'
+      responses:
+        '200':
+          description: 200 { currency } | 422
+      security:
+      - bearerAuth: []
+  /transactions:
+    get:
+      summary: List the account's transactions, optionally filtered by type or date
+        range.
+      description: List the account's transactions, optionally filtered by type or
+        date range.
+      operationId: get_transactions
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, type, amount, category_id, payment_mode_id, txn_date,
+            is_recurring } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create an expense or income transaction.
+      description: Create an expense or income transaction.
+      operationId: post_transactions
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ type, amount, category_id, payment_mode_id, txn_date,
+                is_recurring }'
+      responses:
+        '200':
+          description: 201 { ...transaction } | 422 field errors
+      security:
+      - bearerAuth: []
+  /transactions/{id}:
+    put:
+      summary: Edit any field of an existing transaction; invalid values leave the
+        stored row unchanged.
+      description: Edit any field of an existing transaction; invalid values leave
+        the stored row unchanged.
+      operationId: put_transactions_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ type, amount, category_id, payment_mode_id, txn_date,
+                is_recurring }'
+      responses:
+        '200':
+          description: 200 { ...transaction } | 404 | 422
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a transaction (client confirms before calling).
+      description: Delete a transaction (client confirms before calling).
+      operationId: delete_transactions_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 | 404
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        currency:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - currency
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - created_at
+      - expires_at
+    categories:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+        is_default:
+          type: boolean
+      required:
+      - id
+      - user_id
+      - name
+      - type
+      - is_default
+    payment_modes:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_default:
+          type: boolean
+      required:
+      - id
+      - user_id
+      - name
+      - is_default
+    transactions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        amount:
+          type: number
+        category_id:
+          type: string
+          format: uuid
+        payment_mode_id:
+          type: string
+          format: uuid
+        txn_date:
+          type: string
+          format: date
+        is_recurring:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - type
+      - amount
+      - category_id
+      - payment_mode_id
+      - txn_date
+      - is_recurring
+      - created_at
+      - updated_at
+    budgets:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        monthly_amount:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - category_id
+      - monthly_amount
+      - created_at
+    goals:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        target_amount:
+          type: number
+        current_amount:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - name
+      - target_amount
+      - current_amount
+      - created_at
