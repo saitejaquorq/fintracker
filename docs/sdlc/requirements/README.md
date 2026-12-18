@@ -5,125 +5,130 @@
 <!-- sdlc:auto:start narrative -->
 ## Summary
 
-### REQ-TECH-STACK · approved · source: requirements:technology-stack
+### REQ-TECH-001 · approved · source: requirements:technology-stack
 
-Product owner approved a fixed technology stack: FastAPI backend, PostgreSQL database, React frontend, hosted on AWS. These are to be designed against exactly, with no substitutions.
+Product owner approved a fixed technology stack: FastAPI backend, AWS cloud, PostgreSQL database, React frontend. Design must use exactly these, no substitutions.
 
-- Backend: FastAPI 0.115 -- handles record-keeping and scheduled jobs (statement parsing, recurring-entry generation, budget-threshold checks, alerts); pairs with Python CSV/PDF libraries; light enough for a free single-user tool.
-- Cloud: AWS -- runs web app, FastAPI service, managed PostgreSQL with encryption at rest, scheduled jobs, and object storage; small-instance/free-tier options keep costs minimal.
-- Database: PostgreSQL 16 -- structured financial records (transactions, budgets, goals, categories) need exact sums/money handling and fast grouped queries by category/payment mode/time period; supports encryption at rest; handles thousands of rows per account.
-- Frontend: React 19 -- responsive, data-dense dashboard, interactive CSV import flow (column mapping, row review, duplicate flagging), on-screen filtered reports; single codebase for desktop and mobile browsers.
+- Backend: FastAPI 0.115 -- clean fit for record-keeping CRUD plus scheduled jobs (statement parsing, recurring entries, budget-threshold checks/alerts); pairs with Python CSV/PDF libraries; light enough for a free single-user tool.
+- Cloud: AWS -- runs the whole stack (web app, FastAPI service, managed PostgreSQL with encryption at rest, scheduled background jobs, object storage) in one place; small-instance/free-tier options keep cost minimal.
+- Database: PostgreSQL 16 -- exact money handling and reliable sums for transactions/budgets/goals/categories; fast grouped queries by category, payment mode and time period; supports encryption at rest; comfortably holds thousands of rows per account.
+- Frontend: React 19 -- handles the stateful, form-heavy dashboard, CSV import flow (column mapping, row review, duplicate flagging) and filtered reports as one responsive codebase for desktop and mobile browsers, matching the single-user, no-native-app scope.
 
-### REQ-SERVICES · approved · source: requirements:runtime-services
+### REQ-SERVICES-001 · approved · source: requirements:services
 
-Three supporting services were approved: SendGrid for optional email alerts, a Redis-backed job queue for scheduled/background work, and Amazon S3 for storing uploaded statements and generated exports.
+Three supporting services approved for runtime: transactional email, a background job queue, and object storage.
 
 - Email: SendGrid (SaaS, env SENDGRID_API_KEY) -- delivers optional budget-threshold and goal alert emails; simple API key, free low-volume tier.
-- Queue: Redis (as a queue) (container redis:7-alpine) -- runs recurring-transaction generation, budget-threshold checks, CSV imports and PDF exports in the background so requests stay responsive.
-- File storage: Amazon S3 (SaaS, env AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET) -- durable storage for uploaded statement files and generated PDF/CSV exports, off the application server.
-Required API keys/env vars: AWS_ACCESS_KEY_ID, AWS_REGION, AWS_SECRET_ACCESS_KEY, REDIS_URL, S3_BUCKET, SENDGRID_API_KEY (store actual values as <set-at-first-login>-style secrets, never literal credentials).
+- Queue: Redis as a queue (container redis:7-alpine) -- runs recurring-transaction generation, budget-threshold checks, larger CSV imports and PDF exports off the request path.
+- File storage: Amazon S3 (SaaS, env AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET) -- durable storage for uploaded bank/card statement files and generated PDF/CSV exports.
+API keys required: AWS_ACCESS_KEY_ID, AWS_REGION, AWS_SECRET_ACCESS_KEY, REDIS_URL, S3_BUCKET, SENDGRID_API_KEY (store as <aws-access-key-id>, <aws-secret-access-key>, <sendgrid-api-key> etc. -- never literal values).
 
-### REQ-SCOPE · approved · source: requirements:scope
+### REQ-SCOPE-001 · approved · source: requirements:scope
 
-Delivery scope is 'lightweight', version 1, covering manual transaction tracking, categories/payment modes, budgets, goals, a dashboard, and account privacy, explicitly excluding automatic bank/card sync.
+Defines delivery scope: a lightweight, manual-entry personal finance tracker; explicitly excludes automatic live bank/card sync.
 
-In scope: email/password registration and sign-in; manual entry of expense/income transactions (amount, category, payment mode, date, recurring flag); edit/delete transactions; editable expense/income categories; editable payment modes (cash, card, bank transfer, UPI/wallet); account balance and cash-flow tracking; monthly per-category budgets; savings goals; dashboard (spending vs budget, recent transactions, goal progress); single user-chosen currency; pre-loaded default categories and payment modes; private per-account financial data.
-Out of scope: automatic live bank/card account sync (e.g. Plaid connections).
+In scope: email/password registration and sign-in; manual expense/income entry (amount, category, payment mode, date, recurring flag); edit/delete transactions; editable categories and payment modes; account balance and cash-flow tracking; monthly per-category budgets; savings goals; dashboard (spending vs budget, recent transactions, goal progress); single user-chosen currency; pre-loaded default categories and payment modes; private per-account data.
+Out of scope: automatic live bank/card account sync (e.g. Plaid connections) -- not to be designed or built in this version.
+Delivery scope: lightweight. Requirements version 1, status approved.
 
-### REQ-FEAT-SIGNIN · approved · source: requirements:sign-in-and-accounts
+### REQ-FEAT-SIGNIN-001 · approved · source: requirements:feature:Sign-in & accounts
 
-Covers account registration and sign-in/sign-out, including validation and session-gating of financial data.
+Email/password registration and sign-in with sign-out, gating all financial data behind an active session.
 
 - Register a personal account: create account with email + password meeting stated requirements; rejected with guidance if email already in use or email/password invalid; success takes user into the app.
-- Sign in and sign out: registered user signs in with email/password, lands on dashboard; can sign out; after sign-out must sign in again to reach any financial data.
+- Sign in and sign out: sign in with email/password lands on dashboard; sign out ends access; after sign-out, must sign in again to reach any financial data.
 
-### REQ-FEAT-TRANSACTIONS · approved · source: requirements:recording-transactions
+**Related:** NFR-001, NFR-002, NFR-003, NFR-004
 
-Covers manual entry, editing, deletion, and recurring/one-time flagging of expense and income transactions.
+### REQ-FEAT-TRANSACTIONS-001 · approved · source: requirements:feature:Recording transactions
 
-- Add expense transaction: positive amount, category, payment mode, date, recurring-or-one-time flag, stored in account's single currency; blocked with prompt if amount blank/non-numeric or required field missing.
-- Add income transaction: positive amount, income category, payment mode, date, recurring flag; appears in transaction list marked as income; category choices match expense vs income type.
-- Edit a recorded transaction: any field editable; failed validation on new value rejects the change and keeps original stored values.
-- Delete a recorded transaction: requires confirmation; cancelling leaves it in place; once deleted, removed from list and no longer counted in balances/dashboard.
-- Mark recurring or one-time: flag stored and visible on the transaction; in this version it is recorded only -- future entries are not auto-generated.
+Manual recording, editing and deletion of expense and income transactions with amount, category, payment mode, date and a recurring/one-time flag.
 
-### REQ-FEAT-CATEGORIES · approved · source: requirements:categories-and-payment-modes
+- Add expense: positive amount, category, payment mode, date, recurring/one-time flag, stored in account currency; blocked with prompt if amount blank/non-numeric or a required field missing.
+- Add income: same fields with an income category; appears in list marked as income; category choices match expense vs income type.
+- Edit transaction: any field editable; invalid new values rejected, original values retained.
+- Delete transaction: requires confirmation; cancelling leaves it in place; once deleted, removed from list and excluded from balances/dashboard.
+- Mark recurring or one-time: flag stored and shown; in this version the flag is recorded only -- no automatic future-entry generation yet.
 
-Covers default categories/payment modes provided at account creation, and the ability to manage (add/rename/remove) them.
+### REQ-FEAT-CATEGORIES-001 · approved · source: requirements:feature:Categories & payment modes
 
-- Default categories and payment modes: account created with a default set of expense/income categories and payment modes (cash, card, bank transfer, UPI/wallet) so the user can record transactions immediately.
-- Manage categories: add, rename, remove expense/income categories; new categories available for matching transaction type; rename reflected everywhere including existing transactions; removing a used category warns the user and does not leave transactions uncategorized.
-- Manage payment modes: add, rename, remove payment modes beyond defaults; new modes selectable on transactions; rename/removal reflected in selection list while keeping existing transactions consistent.
+Accounts start with default categories and payment modes, both of which users can add to, rename and remove.
 
-### REQ-FEAT-BUDGETS · approved · source: requirements:budgets-and-goals
+- Default categories/payment modes: new account has default expense/income categories and payment modes cash, card, bank transfer, UPI/wallet from creation.
+- Manage categories: add, rename, remove expense/income categories; new ones available to matching transaction type; rename reflected everywhere incl. existing transactions; removing a used category warns the user and avoids leaving transactions uncategorized.
+- Manage payment modes: add, rename, remove modes beyond defaults; new modes selectable; rename/removal reflected in selection list while keeping existing transactions consistent.
 
-Covers monthly per-category budget setup with threshold indication, and savings goal setup/editing.
+### REQ-FEAT-BUDGETS-GOALS-001 · approved · source: requirements:feature:Budgets & goals
 
-- Set monthly category budgets: per-expense-category monthly budget applying to every calendar month, compared against current-month spending; saving blocked with guidance if amount blank, negative or non-numeric.
-- Show budget threshold crossings: in-app indication when current-month category spending reaches or exceeds its budget; in-app only in this version (no email alert yet).
-- Set up savings goals: create goal with name and positive target amount; edit name/target or remove, with goal-progress updates; saving blocked with guidance if target blank, zero, negative or non-numeric.
+Monthly per-category budgets with in-app threshold indication, and savings goals with editable targets and progress tracking.
 
-### REQ-FEAT-DASHBOARD · approved · source: requirements:dashboard-and-balances
+- Set monthly category budgets: per expense category, applies every calendar month; current-month spend compared against it; blocked with guidance if amount blank, negative or non-numeric.
+- Show budget threshold crossings: in-app indication when current-month category spend reaches or exceeds budget; in-app only in this version (no email alert yet).
+- Set up savings goals: name + positive target amount; editable name/target; removable; changes reflected in goal progress; blocked with guidance if target blank, zero, negative or non-numeric.
 
-Covers the single-currency setting, balance/cash-flow tracking, and the dashboard landing view.
+### REQ-FEAT-DASHBOARD-001 · approved · source: requirements:feature:Dashboard & balances
 
-- Choose the account currency: single currency selection; all transaction amounts, budgets, goals and dashboard figures shown in that currency; no multi-currency entry or exchange-rate conversion.
-- Track balance and cash flow: account balance = total income minus total expenses, updates on add/edit/delete; current-month cash flow shows money in and money out separately.
-- Dashboard landing view: after sign-in, shows current-month spending vs category budgets, recent transactions list, and savings-goal progress; adapts responsively on narrow screens.
+Single-currency account settings, running balance/cash-flow tracking, and a responsive dashboard landing view.
+
+- Choose account currency: single currency selection; all transaction amounts, budgets, goals and dashboard figures shown in it; no multi-currency entry or exchange-rate conversion.
+- Track balance and cash flow: balance = total income minus total expenses, updates on add/edit/delete; current-month cash flow shows money in and money out separately.
+- Dashboard landing view: shown after sign-in; current-month spending vs each category budget, recent transactions, savings-goal progress; adapts responsively on narrow screens.
+
+**Related:** NFR-007, NFR-009
 
 ### NFR-001 · approved · source: requirements:NFR-001
 
-Privacy: each account's financial data is visible only to its signed-in owner.
+Each account's financial data is private to its signed-in owner.
 
-All financial data belongs to one account and is visible only to the signed-in owner; a user sees only their own transactions, budgets, goals, categories, payment modes and settings; any request without a valid signed-in session returns no financial data. Category: privacy.
+[privacy] All financial data belongs to one account and is visible only to the signed-in owner; a user sees only their own transactions, budgets, goals, categories, payment modes and settings; any request without a valid signed-in session returns no financial data.
 
 ### NFR-002 · approved · source: requirements:NFR-002
 
-Security: passwords are stored only as salted hashes, never as readable text.
+Passwords are never stored or kept as readable text.
 
-Account passwords are never stored or kept as readable text; inspecting stored credential data shows the password only as a salted hash. Category: security.
+[security] Account passwords are stored only as salted hashes; inspecting stored credential data never reveals a readable password.
 
 ### NFR-003 · approved · source: requirements:NFR-003
 
-Security: idle sessions expire, and sign-out fully invalidates the session.
+Idle sessions expire and sign-out invalidates sessions immediately.
 
-A session left idle beyond its configured lifetime is rejected on the next action needing the user's identity; signing out invalidates the session so it cannot be reused afterwards, forcing a fresh sign-in. Category: security.
+[security] A session idle beyond its configured lifetime is rejected on the next identity-requiring action. Signing out invalidates the session so it cannot be reused afterwards, forcing a fresh sign-in.
 
 ### NFR-004 · approved · source: requirements:NFR-004
 
-Security: sign-in failures show a generic message that doesn't reveal which field was wrong.
+Sign-in failures show a generic message that does not reveal which field was wrong.
 
-When sign-in is refused due to wrong email or password, the user sees a generic failure message that does not reveal which field was incorrect. Category: security.
+[security] When sign-in is refused due to wrong email or password, the user sees a single generic failure message, never indicating which field was incorrect.
 
 ### NFR-005 · approved · source: requirements:NFR-005
 
-Security: financial data is encrypted both in transit and at rest.
+Financial data is encrypted both in transit and at rest.
 
-All financial data is protected with encryption while traveling between browser and service and while stored. Category: security.
+[security] All financial data is protected with encryption while travelling between browser and service and while stored (e.g. PostgreSQL encryption at rest).
 
 ### NFR-006 · approved · source: requirements:NFR-006
 
-Compliance: single-user tool with no sharing, invitation, or collaborative access.
+The product is strictly single-user with no sharing or collaborative access.
 
-The product is a single-user personal tool: no option to invite, share with, or grant another person access to an account's data; no household or collaborative access. Category: compliance.
+[compliance] No option exists to invite, share with, or grant another person access to an account's data; no household or collaborative access of any kind.
 
 ### NFR-007 · approved · source: requirements:NFR-007
 
-Compatibility: responsive web app usable on both desktop and mobile browsers, no native app.
+Delivered as a responsive web app usable on both desktop and mobile browsers, with no native app.
 
-The application is delivered as a responsive web app that adapts its layout to narrow mobile screens and remains usable on both desktop and mobile browsers, with no native mobile app. Category: compatibility.
+[compatibility] The application adapts its layout to narrow mobile screens and remains usable on both desktop and mobile browsers; there is no native mobile app.
 
 ### NFR-008 · approved · source: requirements:NFR-008
 
-Scalability: sized for a single user with up to thousands of transactions per account.
+Sized for a single user with up to thousands of transactions per account.
 
-The application is sized for a single user holding up to thousands of transactions per account and should handle that volume comfortably. Target: single user, up to thousands of transactions. Category: scalability.
+[scalability] The application is sized for a single user holding up to thousands of transactions per account and should handle that volume comfortably. Target: single user, up to thousands of transactions.
 
 ### NFR-009 · approved · source: requirements:NFR-009
 
-Usability: dashboard shows helpful empty-state guidance instead of errors or blank panels.
+Dashboard shows helpful empty-state guidance instead of errors or blank panels when there is no data yet.
 
-When a user has no transactions, budgets or goals yet, the dashboard shows helpful empty-state guidance rather than errors or blank panels. Category: usability.
+[usability] When a user has no transactions, budgets or goals yet, the dashboard shows empty-state guidance rather than errors or blank panels.
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start summary -->
